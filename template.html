@@ -1,9 +1,10 @@
-<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HITCS · 课程资料库</title>
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HITCS · 课程资料索引</title>
 <style>/*STYLE*/</style>
-<header><b class="logo">HITCS</b>课程资料库<a href="https://github.com/radiant-abyss/HITCS" target="_blank">GitHub ↗</a></header>
-<main><section><div id="view"></div><footer id="foot"></footer></section></main>
+<header><b class="logo">HITCS</b>课程资料索引<a href="https://github.com/radiant-abyss/HITCS" target="_blank">GitHub ↗</a></header>
+<main><section><div class="search"><input id="q" type="search" aria-label="全库搜索" placeholder="搜索课程、文件名或年份，例如 计网 2026"><button id="clear">清空</button></div><div id="notice" role="status"></div><div id="view"></div><footer id="foot"></footer></section></main>
 <script>
-const [rev,tracked]=/*DATA*/;
+const [rev,sizes,synced]=/*DATA*/;
+const tracked=Object.keys(sizes);
 const $=id=>document.getElementById(id);const v=document.getElementById('view')
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(label,path,c='')=>'<a class="'+c+'" href="#'+encodeURIComponent(path)+'">'+label+'</a>'
@@ -29,11 +30,8 @@ function browse(path){
   const key=path?path+'/'+n:n
   return btn('<span>'+esc(n)+'</span><small>'+tree.get(key).all.length+' 个文件　›</small>',key,'folder')
  }).join('')
- document.getElementById('rows').innerHTML=node.direct.map(f=>{
-  const u=f.split('/').map(encodeURIComponent).join('/')
-  return '<div class="row"><a target="_blank" href="https://github.com/radiant-abyss/HITCS/blob/'+rev+'/'+u+'">'+esc(f.split('/').pop())+'</a><a target="_blank" href="https://github.com/radiant-abyss/HITCS/raw/'+rev+'/'+u+'">原文件 ↗</a></div>'
- }).join('')
- document.getElementById('foot').textContent='HITCS · main · '+rev.slice(0,8)
+ $('rows').innerHTML=node.direct.map(f=>row(f,false)).join('')
+ $('foot').textContent='同步时间（北京时间） '+new Date(synced).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})+' · main · '+rev.slice(0,8)
  document.title=(parts.at(-1)||'仓库目录')+' · HITCS'
  scrollTo(0,0)
 }
@@ -42,6 +40,56 @@ function navigate(){
  try{path=decodeURIComponent(location.hash.slice(1))}catch{}
  browse(path==='@root'?'':path)
 }
-addEventListener('hashchange',navigate)
+const q=$('q')
+const aliases={计网:'计算机网络',计组:'计算机组成原理',数构:'数据结构',大物:'大学物理',cv:'计算机视觉',rl:'强化学习',os:'操作系统'}
+function size(n){
+ if(n==null)return '—'
+ const i=Math.min(3,Math.floor(Math.log2(n||1)/10))
+ return (n/1024**i).toFixed(i?1:0)+' '+['B','KB','MB','GB'][i]
+}
+function url(f){return 'https://github.com/radiant-abyss/HITCS/blob/'+rev+'/'+f.split('/').map(encodeURIComponent).join('/')}
+function row(f,found){
+ const parts=f.split('/'),name=parts.pop(),dir=parts.join('/')
+ const ext=name.includes('.')?name.split('.').pop().toUpperCase():''
+ const kind=/^[A-Z0-9]{1,5}$/.test(ext)?ext:'FILE'
+ return '<div class="row" data-path="'+esc(f)+'"><b class="type '+kind+'">'+kind+'</b><div class="name"><a href="'+url(f)+'" target="_blank" rel="noopener">'+esc(name)+' ↗</a>'+(found?btn(esc(dir||'HITCS')+' ›',dir||'@root','parent'):'')+'</div><small>'+size(sizes[f])+'</small><div class="actions"><button data-copy="path">复制路径</button><button data-copy="url">复制链接</button></div></div>'
+}
+let results=[],shown=0,timer
+function more(){
+ $('rows').insertAdjacentHTML('beforeend',results.slice(shown,shown+60).map(f=>row(f,true)).join(''))
+ shown+=60
+ $('more').hidden=shown>=results.length
+}
+function search(){
+ const term=q.value.trim().toLowerCase()
+ if(!term)return navigate()
+ const words=term.split(/\s+/)
+ results=tracked.filter(f=>{const x=f.toLowerCase();return words.every(w=>x.includes(w)||(aliases[w]&&x.includes(aliases[w])))})
+ shown=0
+ v.innerHTML='<p class="sub">全库搜索 · '+results.length+' 个匹配文件 · '+(results.length?'点击下方路径进入所在目录':'请尝试其他关键词')+'</p><div id="rows"></div><button id="more">加载更多</button>'
+ $('more').onclick=more
+ more()
+}
+function reset(){q.value='';navigate()}
+q.oninput=search
+$('clear').onclick=reset
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')reset()
+ if(e.key==='/'&&document.activeElement!==q){e.preventDefault();q.focus()}
+})
+v.addEventListener('click',async e=>{
+ const a=e.target.closest('.parent')
+ if(a){q.value='';if(a.hash===location.hash)navigate()}
+ const b=e.target.closest('[data-copy]')
+ if(!b)return
+ const f=b.closest('.row').dataset.path
+ const value=b.dataset.copy==='path'?f:url(f)
+ try{
+  await navigator.clipboard.writeText(value)
+  $('notice').textContent=b.dataset.copy==='path'?'已复制仓库相对路径':'已复制 GitHub 文件链接'
+  clearTimeout(timer);timer=setTimeout(()=>$('notice').textContent='',1800)
+ }catch{prompt('请手动复制',value)}
+})
+addEventListener('hashchange',reset)
 navigate()
 </script></html>
