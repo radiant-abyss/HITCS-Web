@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HITCS · 课程资料库</title>
+<style>/*STYLE*/</style>
+<header><b class="logo">HITCS</b>课程资料库<a href="https://github.com/radiant-abyss/HITCS" target="_blank">GitHub ↗</a></header>
+<main><section><div id="view"></div><footer id="foot"></footer></section></main>
+<script>
+const [rev,tracked]=/*DATA*/;
+const $=id=>document.getElementById(id);const v=document.getElementById('view')
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(label,path,c='')=>'<a class="'+c+'" href="#'+encodeURIComponent(path)+'">'+label+'</a>'
+const tree=new Map()
+for(const path of tracked){
+ const parts=path.split('/')
+ for(let i=0;i<parts.length;i++){
+  const dir=parts.slice(0,i).join('/')
+  if(!tree.has(dir))tree.set(dir,{dirs:new Set(),direct:[],all:[]})
+  const node=tree.get(dir)
+  node.all.push(path)
+  if(i===parts.length-1)node.direct.push(path)
+  else node.dirs.add(parts[i])
+ }
+}
+function browse(path){
+ const node=tree.get(path)
+ if(!node)return browse('')
+ const parts=path?path.split('/'):[]
+ const crumbs=btn('HITCS','@root')+parts.map((x,i)=>btn(esc(x),parts.slice(0,i+1).join('/'))).join('')
+ v.innerHTML='<nav class="crumb">'+crumbs+'</nav><h1>'+esc(parts.at(-1)||'HITCS')+'</h1><div class="bar">'+(path?btn('↑ 上一级',parts.slice(0,-1).join('/')||'@root'):'')+'</div><p class="sub">'+node.dirs.size+' 个文件夹 · 本层 '+node.direct.length+' 个文件 · 共 '+node.all.length+' 个 Git 跟踪文件</p><div id="folders"></div><div id="rows"></div>'
+ $('folders').innerHTML=[...node.dirs].sort((a,b)=>a.localeCompare(b,'zh-CN',{numeric:true})).map(n=>{
+  const key=path?path+'/'+n:n
+  return btn('<span>'+esc(n)+'</span><small>'+tree.get(key).all.length+' 个文件　›</small>',key,'folder')
+ }).join('')
+ document.getElementById('rows').innerHTML=node.direct.map(f=>{
+  const u=f.split('/').map(encodeURIComponent).join('/')
+  return '<div class="row"><a target="_blank" href="https://github.com/radiant-abyss/HITCS/blob/'+rev+'/'+u+'">'+esc(f.split('/').pop())+'</a><a target="_blank" href="https://github.com/radiant-abyss/HITCS/raw/'+rev+'/'+u+'">原文件 ↗</a></div>'
+ }).join('')
+ document.getElementById('foot').textContent='HITCS · main · '+rev.slice(0,8)
+ document.title=(parts.at(-1)||'仓库目录')+' · HITCS'
+ scrollTo(0,0)
+}
+function navigate(){
+ let path=''
+ try{path=decodeURIComponent(location.hash.slice(1))}catch{}
+ browse(path==='@root'?'':path)
+}
+addEventListener('hashchange',navigate)
+navigate()
+</script></html>
