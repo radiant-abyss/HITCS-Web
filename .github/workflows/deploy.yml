@@ -23,6 +23,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 build.py
+        env:
+          HITCS_INDEX_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
