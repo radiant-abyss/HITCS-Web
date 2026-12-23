@@ -33,7 +33,9 @@ with ThreadPoolExecutor(max_workers=6) as pool:
     notes = {name: text for name, text in pool.map(read_note, paths) if text is not None}
 print('Embedded README files:', len(notes), '/', len(paths))
 data = json.dumps([rev, files, datetime.now(timezone.utc).isoformat(timespec="seconds"), notes], ensure_ascii=False).replace('<', r'\u003c')
-page = (base/'template.html').read_text('utf-8-sig').replace('/*STYLE*/', (base/'styles.css').read_text('utf-8-sig')).replace('/*DATA*/', data)
+# Self-contained browser bundle: markdown-it 15.2.1 (MIT).
+renderer = '/*' + (base/'markdown-it.LICENSE').read_text('utf8') + '*/\n' + (base/'markdown-it.min.js').read_text('utf8')
+page = (base/'template.html').read_text('utf-8-sig').replace('/*STYLE*/', (base/'styles.css').read_text('utf-8-sig')).replace('/*MARKDOWN*/', renderer).replace('/*DATA*/', data)
 assert '../../HITCS/' not in page and 'file:///' not in page
 out = base/'dist'
 out.mkdir(exist_ok=True)

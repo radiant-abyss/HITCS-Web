@@ -157,3 +157,20 @@ pre{max-width:75ch}
  .head,.folder{grid-template-columns:minmax(0,1fr) 80px 15px}
  .pop button{min-height:44px}
 }
+
+.markdown{margin-top:14px;line-height:1.8;font-size:15px;overflow-wrap:anywhere}
+.markdown :is(h1,h2,h3,h4,h5,h6){display:block;font-family:inherit;line-height:1.55;letter-spacing:normal;margin:1.3em 0 .55em;padding:0;border:0;font-size:17px}
+.markdown h2{font-size:21px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.markdown h1{font-size:20px;color:var(--red)}
+.markdown p,.markdown ul,.markdown ol{margin:.7em 0}
+.markdown a{text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.markdown strong{display:inline;margin:0;color:inherit;font-size:inherit}
+.markdown table{display:block;overflow-x:auto;border-collapse:collapse;margin:1em 0;background:#fff}
+.markdown th,.markdown td{border:1px solid #ddd7d0;padding:9px 13px;text-align:left;vertical-align:top;min-width:9em}
+.markdown th{background:#f3ede6}
+.markdown img{max-width:100%}
+.markdown blockquote{margin:1em 0;padding-left:1em;border-left:3px solid #caa198;color:#695952}
+.markdown pre{max-width:100%;white-space:pre;overflow:auto;background:#f1efeb;padding:12px}
+.markdown code{background:#f1efeb;padding:2px 4px}
+.markdown>:first-child{margin-top:0}
+@media(max-width:760px){article{padding:14px 12px}.markdown{font-size:14px}.markdown h1{font-size:17px}.markdown td,.markdown th{padding:7px;min-width:7em}}

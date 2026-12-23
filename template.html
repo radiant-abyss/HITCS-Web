@@ -26,6 +26,8 @@
 <path d="M-22-14H22V-12H-22ZM-23 0H23V2H-23ZM-26 2H26V4H-26Z"/>
 <path stroke="#fff9f6" stroke-width="1.45" d="M-18-12V0M-12-12V0M-4-12V0M4-12V0M12-12V0M18-12V0"/>
 </svg></template>
+<script>/*MARKDOWN*/
+</script>
 <script>
 
 const [rev,sizes,synced,notes={}]=/*DATA*/;
@@ -109,6 +111,32 @@ document.addEventListener('keydown',e=>{
  }
 },true)
 
+const markdown=window.markdownit({html:false})
+function showNote(box,source,path,intro){
+ const base=new URL(path.split('/').map(encodeURIComponent).join('/')+(path?'/':''),'https://repo.invalid/')
+ const frag=document.createElement('template')
+ frag.innerHTML=markdown.render(source)
+ for(const el of frag.content.querySelectorAll('a,img')){
+  const image=el.tagName==='IMG',attr=image?'src':'href'
+  try{
+   const u=new URL(el.getAttribute(attr),base)
+   if(!['https:','http:','mailto:'].includes(u.protocol))throw Error()
+   if(u.origin===base.origin){
+    const key=decodeURIComponent(u.pathname.slice(1)).replace(/\/$/,'')
+    if(!image&&tree.has(key)&&!u.hash){
+     el.href='#'+encodeURIComponent(key||'@root')
+     continue
+    }
+    el.setAttribute(attr,(image?'https://raw.githubusercontent.com/radiant-abyss/HITCS/'+rev+u.pathname:url(key))+u.search+u.hash)
+   }else el.setAttribute(attr,u.href)
+   if(image){el.loading='lazy';el.referrerPolicy='no-referrer'}
+   else{el.target='_blank';el.rel='noopener noreferrer'}
+  }catch{el.removeAttribute(attr)}
+ }
+ box.replaceChildren(frag.content)
+ const summary=[...box.querySelectorAll(':scope > p')].find(p=>p.textContent.trim().length>10)
+ if(path&&intro&&summary)intro.textContent=summary.textContent.trim().slice(0,110)
+}
 function browse(path){
  const node=tree.get(path)
  if(!node)return browse('')
@@ -130,12 +158,11 @@ function browse(path){
  scrollTo(0,0)
  const readme=node.direct.find(f=>f.split('/').pop().toLowerCase()==='readme.md')
  if(readme){
-  v.insertAdjacentHTML('beforeend','<article><a target="_blank" rel="noopener" href="'+url(readme)+'">README.md ↗</a><pre>正在读取课程说明…</pre></article>')
-  const pre=v.querySelector('pre'),intro=$('intro')
+  v.insertAdjacentHTML('beforeend','<article><a target="_blank" rel="noopener" href="'+url(readme)+'">README.md ↗</a><div class="markdown">正在读取课程说明…</div></article>')
+  const pre=v.querySelector('.markdown'),intro=$('intro')
   const request=Object.hasOwn(notes,readme)?Promise.resolve(new Response(notes[readme])):fetch(url(readme).replace('github.com/radiant-abyss/HITCS/blob/','raw.githubusercontent.com/radiant-abyss/HITCS/'),{signal:AbortSignal.timeout(9000)})
   request.then(r=>{if(!r.ok)throw Error();return r.text()})
-   .then(s=>pre.textContent=s.replace(/<[^>]+>/g,'').replace(/^#+ +| +#+ *$/gm,'').replace(/\n\s*\n/g,'\n\n').trim())
-   .then(()=>{if(path&&intro)intro.textContent=pre.textContent.split('\n').map(x=>x.trim()).find(x=>x.length>10&&!/^[!#<\[|]/.test(x))?.slice(0,110)||''})
+   .then(s=>showNote(pre,s,path,intro))
    .catch(()=>pre.textContent='暂时无法读取，请点击上方链接查看原文。')
  }
 }
