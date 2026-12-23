@@ -28,7 +28,7 @@
 </svg></template>
 <script>
 
-const [rev,sizes,synced]=/*DATA*/;
+const [rev,sizes,synced,notes={}]=/*DATA*/;
 const tracked=Object.keys(sizes);
 const $=id=>document.getElementById(id);const v=document.getElementById('view')
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -60,7 +60,7 @@ function branch(path){
  }).join('')
 }
 function sidebar(){
- $('tree').innerHTML=btn('全部资料','@root',current?'root':'root active')+branch('')
+ $('tree').innerHTML=btn('课程索引','@root',current?'root':'root active')+branch('')
 }
 $('tree').onclick=e=>{
  const b=e.target.closest('[data-key]')
@@ -83,6 +83,32 @@ document.addEventListener('click',e=>{
  if(a){drawer(false);if(a.hash===location.hash)reset()}
 })
 const heading='<div class="head"><span>名称</span><span>文件数 / 大小</span><span>操作</span></div>'
+function catalogue(){
+ const groups=children('')
+ const stamp=new Date(synced).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'})
+ return '<section class="cover"><div class="folio">HITCS　/　COURSE INDEX</div><h1>课程索引</h1><small>'+groups.length+' 个分类　 · 　'+tracked.length.toLocaleString()+' 份文件　 · 　'+stamp+' 同步</small><div id="intro"></div>'+$('hall').innerHTML+'</section>'+
+ groups.map((name,i)=>{
+  const sub=children(name)
+  const entries=sub.map(n=>{
+   const key=name+'/'+n
+   return btn('<span>'+esc(n)+'</span><i></i><small>'+tree.get(key).all.length+'</small>',key,'entry')
+  }).join('')
+  return '<div class="group"><h2><b>'+String(i+1).padStart(2,'0')+'</b>'+btn(esc(name),name)+btn(tree.get(name).all.length+' 个文件　→',name,'total')+'</h2>'+(sub.length?'<div class="entries">'+entries+'</div>':'')+'</div>'
+ }).join('')+'<h2>仓库文件</h2>'+heading
+}
+document.addEventListener('click',e=>{
+ const menu=e.target.closest('details')
+ for(const other of document.querySelectorAll('details[open]'))if(other!==menu||e.target.closest('[data-copy]'))other.open=false
+})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&document.querySelector('details[open]')){
+  e.stopImmediatePropagation()
+  const m=document.querySelector('details[open]')
+  m.open=false
+  m.querySelector('summary').focus()
+ }
+},true)
+
 function browse(path){
  const node=tree.get(path)
  if(!node)return browse('')
@@ -93,22 +119,23 @@ function browse(path){
  const active=document.querySelector('.active'),side=$('side')
  if(active.offsetTop<side.scrollTop||active.offsetTop+active.offsetHeight>side.scrollTop+side.clientHeight)side.scrollTop=active.offsetTop-90
  const crumbs=btn('HITCS','@root')+parts.map((x,i)=>' / '+btn(esc(x),parts.slice(0,i+1).join('/'))).join('')
- const title=parts.at(-1)||'全部资料'
+ const title=parts.at(-1)||'课程索引'
  const folders=children(path).map(n=>{
   const key=path?path+'/'+n:n
   return btn('<span>'+esc(n)+'</span><small>'+tree.get(key).all.length.toLocaleString()+' 个文件</small><em>›</em>',key,'folder')
  }).join('')
- v.innerHTML='<section><nav>'+crumbs+'</nav><h1>'+esc(title)+'</h1><small>'+node.dirs.size+' 个目录　/　共 '+node.all.length.toLocaleString()+' 个文件</small>'+$('hall').innerHTML+'</section>'+heading+folders+'<div id="rows">'+node.direct.map(f=>row(f,false)).join('')+'</div>'
+ v.innerHTML=(path?'<section><nav>'+crumbs+'</nav><h1>'+esc(title)+'</h1><small>'+node.dirs.size+' 个目录　/　共 '+node.all.length.toLocaleString()+' 个文件</small><div id="intro"></div>'+$('hall').innerHTML+'</section>'+heading+folders:catalogue())+'<div id="rows">'+node.direct.map(f=>row(f,false)).join('')+'</div>'
  $('foot').textContent='同步于 '+new Date(synced).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})+'（北京时间） · '+rev.slice(0,8)
  document.title=title+' · HITCS'
  scrollTo(0,0)
  const readme=node.direct.find(f=>f.split('/').pop().toLowerCase()==='readme.md')
  if(readme){
   v.insertAdjacentHTML('beforeend','<article><a target="_blank" rel="noopener" href="'+url(readme)+'">README.md ↗</a><pre>正在读取课程说明…</pre></article>')
-  const pre=v.querySelector('pre')
-  fetch(url(readme).replace('github.com/radiant-abyss/HITCS/blob/','raw.githubusercontent.com/radiant-abyss/HITCS/'),{signal:AbortSignal.timeout(9000)})
-   .then(r=>{if(!r.ok)throw Error();return r.text()})
+  const pre=v.querySelector('pre'),intro=$('intro')
+  const request=Object.hasOwn(notes,readme)?Promise.resolve(new Response(notes[readme])):fetch(url(readme).replace('github.com/radiant-abyss/HITCS/blob/','raw.githubusercontent.com/radiant-abyss/HITCS/'),{signal:AbortSignal.timeout(9000)})
+  request.then(r=>{if(!r.ok)throw Error();return r.text()})
    .then(s=>pre.textContent=s.replace(/<[^>]+>/g,'').replace(/^#+ +| +#+ *$/gm,'').replace(/\n\s*\n/g,'\n\n').trim())
+   .then(()=>{if(path&&intro)intro.textContent=pre.textContent.split('\n').map(x=>x.trim()).find(x=>x.length>10&&!/^[!#<\[|]/.test(x))?.slice(0,110)||''})
    .catch(()=>pre.textContent='暂时无法读取，请点击上方链接查看原文。')
  }
 }
@@ -130,7 +157,7 @@ function row(f,found){
  const parts=f.split('/'),name=parts.pop(),dir=parts.join('/')
  const ext=name.includes('.')?name.split('.').pop().toUpperCase():''
  const kind=/^[A-Z0-9]{1,5}$/.test(ext)?ext:'FILE'
- return '<div class="row" data-path="'+esc(f)+'"><b class="type '+kind+'">'+kind+'</b><div class="name"><a href="'+url(f)+'" target="_blank" rel="noopener">'+esc(name)+' ↗</a>'+(found?btn(esc(dir||'HITCS')+' ›',dir||'@root','parent'):'')+'</div><small>'+size(sizes[f])+'</small><div class="actions"><button data-copy="path">复制路径</button><button data-copy="url">复制链接</button></div></div>'
+ return '<div class="row" data-path="'+esc(f)+'"><b class="type '+kind+'">'+kind+'</b><div class="name"><a href="'+url(f)+'" target="_blank" rel="noopener">'+esc(name)+' ↗</a>'+(found?btn(esc(dir||'HITCS')+' ›',dir||'@root','parent'):'')+'</div><small>'+size(sizes[f])+'</small><details class="actions"><summary aria-label="复制选项">⋯</summary><div class="pop"><button data-copy="path">复制路径</button><button data-copy="url">复制链接</button></div></details></div>'
 }
 let results=[],shown=0,timer
 function more(){
